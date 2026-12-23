@@ -1,6 +1,7 @@
 from urllib.parse import urlencode
 
 from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import translation
@@ -28,7 +29,20 @@ class Twilio:
       Should be set to your account's SID.
 
     ``TWILIO_AUTH_TOKEN``
-      Should be set to your account's authorization token.
+      Should be set to your account's authorization token (unless authenticating
+      with an API key via ``TWILIO_API_KEY_SID`` and ``TWILIO_API_KEY_SECRET``).
+
+    ``TWILIO_API_KEY_SID`` / ``TWILIO_API_KEY_SECRET``
+      Optional API key credentials (for example, region-scoped keys for
+      ``ie1`` data residency). When both are set, they are used instead of
+      ``TWILIO_AUTH_TOKEN`` with ``TWILIO_ACCOUNT_SID`` passed as
+      ``account_sid``.
+
+    ``TWILIO_REGION``
+      Optional Twilio region (e.g. ``'ie1'``).
+
+    ``TWILIO_EDGE``
+      Optional Twilio edge location (e.g. ``'dublin'``).
 
     ``TWILIO_CALLER_ID``
       Should be set to a verified phone number. Twilio_ differentiates between
@@ -43,8 +57,37 @@ class Twilio:
     """
 
     def __init__(self):
-        self.client = Client(getattr(settings, 'TWILIO_ACCOUNT_SID'),
-                             getattr(settings, 'TWILIO_AUTH_TOKEN'))
+        account_sid = getattr(settings, 'TWILIO_ACCOUNT_SID')
+        api_key_sid = getattr(settings, 'TWILIO_API_KEY_SID', None)
+        api_key_secret = getattr(settings, 'TWILIO_API_KEY_SECRET', None)
+        region = getattr(settings, 'TWILIO_REGION', None)
+        edge = getattr(settings, 'TWILIO_EDGE', None)
+
+        if bool(api_key_sid) != bool(api_key_secret):
+            raise ImproperlyConfigured(
+                'Both TWILIO_API_KEY_SID and TWILIO_API_KEY_SECRET must be set '
+                'when using Twilio API key authentication.'
+            )
+
+        client_kwargs = {}
+        if region:
+            client_kwargs['region'] = region
+        if edge:
+            client_kwargs['edge'] = edge
+
+        if api_key_sid and api_key_secret:
+            self.client = Client(
+                api_key_sid,
+                api_key_secret,
+                account_sid=account_sid,
+                **client_kwargs,
+            )
+        else:
+            self.client = Client(
+                account_sid,
+                getattr(settings, 'TWILIO_AUTH_TOKEN'),
+                **client_kwargs,
+            )
 
     def make_call(self, device, token):
         locale = translation.get_language()

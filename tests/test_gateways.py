@@ -172,6 +172,47 @@ class TwilioGatewayTest(TestCase):
             with translation.override('ar'):
                 twilio.make_call(device=Mock(number='+123'), token='654321')
 
+    @override_settings(
+        TWILIO_ACCOUNT_SID='AC123',
+        TWILIO_AUTH_TOKEN='TOKEN',
+        TWILIO_REGION='ie1',
+        TWILIO_EDGE='dublin',
+    )
+    @patch('two_factor.gateways.twilio.gateway.Client')
+    def test_gateway_region_and_edge(self, client):
+        Twilio()
+        client.assert_called_with('AC123', 'TOKEN', region='ie1', edge='dublin')
+
+    @override_settings(
+        TWILIO_ACCOUNT_SID='AC123',
+        TWILIO_API_KEY_SID='SK123',
+        TWILIO_API_KEY_SECRET='API_SECRET',
+        TWILIO_REGION='ie1',
+        TWILIO_EDGE='dublin',
+    )
+    @patch('two_factor.gateways.twilio.gateway.Client')
+    def test_gateway_api_key_auth_with_region_and_edge(self, client):
+        Twilio()
+        client.assert_called_with(
+            'SK123',
+            'API_SECRET',
+            account_sid='AC123',
+            region='ie1',
+            edge='dublin',
+        )
+
+    @override_settings(
+        TWILIO_ACCOUNT_SID='AC123',
+        TWILIO_API_KEY_SID='SK123',
+    )
+    @patch('two_factor.gateways.twilio.gateway.Client')
+    def test_gateway_partial_api_key_raises(self, client):
+        from django.core.exceptions import ImproperlyConfigured
+
+        with self.assertRaises(ImproperlyConfigured):
+            Twilio()
+        client.assert_not_called()
+
 
 class FakeGatewayTest(TestCase):
     @patch('two_factor.gateways.fake.logger')
