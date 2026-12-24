@@ -89,6 +89,32 @@ class LoginTest(UserMixin, TestCase):
                                'next': redirect_url})
         self.assertRedirects(response, redirect_url)
 
+    def test_valid_login_with_empty_post_next_falls_back_to_get(self):
+        redirect_url = reverse('two_factor:setup')
+        self.create_user()
+        response = self.client.post(
+            '%s?%s' % (reverse('two_factor:login'), 'next=' + redirect_url),
+            {'auth-username': 'bouke@example.com',
+             'auth-password': 'secret',
+             'login_view-current_step': 'auth',
+             'next': ''})
+        self.assertRedirects(response, redirect_url)
+
+    def test_login_context_includes_redirect_field_name(self):
+        redirect_url = reverse('two_factor:setup')
+        response = self.client.get(
+            '%s?%s' % (reverse('two_factor:login'), 'next=' + redirect_url)
+        )
+        self.assertEqual(response.context['next'], redirect_url)
+
+        disallowed_response = self.client.get(
+            '%s?%s' % (
+                reverse('custom-allowed-success-url-login'),
+                'next=https://test.disallowed-success-url.com',
+            )
+        )
+        self.assertEqual(disallowed_response.context['next'], '')
+
     def test_valid_login_with_redirect_field_name(self):
         redirect_url = reverse('two_factor:setup')
         self.create_user()

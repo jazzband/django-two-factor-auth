@@ -211,9 +211,9 @@ class LoginView(DeviceContextDataMixin, RedirectURLMixin, IdempotentSessionWizar
     # https://github.com/django/django/blob/58df8aa40fe88f753ba79e091a52f236246260b3/django/contrib/auth/views.py#L67
     def get_redirect_url(self):
         """Return the user-originating redirect URL if it's safe."""
-        redirect_to = self.request.POST.get(
-            self.redirect_field_name,
-            self.request.GET.get(self.redirect_field_name, '')
+        redirect_to = (
+            self.request.POST.get(self.redirect_field_name)
+            or self.request.GET.get(self.redirect_field_name, '')
         )
         url_is_safe = url_has_allowed_host_and_scheme(
             url=redirect_to,
@@ -373,6 +373,7 @@ class LoginView(DeviceContextDataMixin, RedirectURLMixin, IdempotentSessionWizar
                 "review the URL and update your settings.",
                 DeprecationWarning)
             context['cancel_url'] = resolve_url(settings.LOGOUT_URL)
+        context[self.redirect_field_name] = self.get_redirect_url()
         return context
 
     @cached_property
