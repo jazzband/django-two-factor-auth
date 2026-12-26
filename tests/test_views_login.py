@@ -423,6 +423,35 @@ class LoginTest(UserMixin, TestCase):
         mock_signal.assert_called_with(sender=mock.ANY, request=mock.ANY, user=user, device=device)
 
     @mock.patch('two_factor.views.core.signals.user_verified.send')
+    def test_backup_token_removes_token_step_from_done_form_list(self, mock_signal):
+        user = self.create_user()
+        user.totpdevice_set.create(name='default', key=random_hex())
+        device = user.staticdevice_set.create(name='backup')
+        device.token_set.create(token='abcdef123')
+
+        response = self._post({'auth-username': 'bouke@example.com',
+                               'auth-password': 'secret',
+                               'login_view-current_step': 'auth'})
+        self.assertContains(response, 'Backup Token')
+        response = self._post({'wizard_goto_step': 'backup'})
+        self.assertContains(response, 'backup tokens')
+
+        original = LoginView.get_done_form_list
+        captured = {}
+
+        def capture_get_done_form_list(view):
+            form_list = original(view)
+            captured['steps'] = list(form_list)
+            return form_list
+
+        with mock.patch.object(LoginView, 'get_done_form_list', capture_get_done_form_list):
+            response = self._post({'backup-otp_token': 'abcdef123',
+                                   'login_view-current_step': 'backup'})
+
+        self.assertRedirects(response, resolve_url(settings.LOGIN_REDIRECT_URL))
+        self.assertEqual(captured['steps'], ['backup'])
+
+    @mock.patch('two_factor.views.core.signals.user_verified.send')
     def test_with_alter_backup_token(self, mock_signal):
         user = self.create_user()
         user.totpdevice_set.create(name='default', key=random_hex())

@@ -100,6 +100,7 @@ class LoginView(DeviceContextDataMixin, RedirectURLMixin, IdempotentSessionWizar
     def has_token_step(self):
         return (
             default_device(self.get_user()) and
+            self.BACKUP_STEP not in self.storage.validated_step_data and
             not self.remember_agent
         )
 

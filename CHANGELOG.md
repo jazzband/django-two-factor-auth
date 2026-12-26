@@ -3,6 +3,8 @@
 ## Unreleased
 ### Fixed
 - Compile translation files for Azerbaijani and Serbian, forgotten in 1.18.1.
+- Exclude the token step from the final login form list when authentication
+  succeeds with a backup token (#709).
 
 ## 1.18.1
 ### Added
