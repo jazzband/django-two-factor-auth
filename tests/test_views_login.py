@@ -5,6 +5,7 @@ from unittest import mock, skipUnless
 
 from django.conf import settings
 from django.core.signing import BadSignature
+from django.contrib.auth.forms import AuthenticationForm
 from django.shortcuts import resolve_url
 from django.test import RequestFactory, TestCase
 from django.test.utils import modify_settings, override_settings
@@ -14,6 +15,7 @@ from django_otp.oath import totp
 from django_otp.util import random_hex
 from freezegun import freeze_time
 
+from two_factor.forms import AuthenticationTokenForm, BackupTokenForm
 from two_factor.views.core import LoginView
 
 from .utils import UserMixin, totp_str
@@ -628,6 +630,34 @@ class LoginTest(UserMixin, TestCase):
                                'token-remember': 'on'})
         self.assertRedirects(response,
                              resolve_url(settings.LOGIN_REDIRECT_URL))
+
+    def test_custom_token_form_in_form_list_is_respected(self):
+        class CustomTokenForm(AuthenticationTokenForm):
+            pass
+
+        class CustomLoginView(LoginView):
+            form_list = (
+                (LoginView.AUTH_STEP, AuthenticationForm),
+                (LoginView.TOKEN_STEP, CustomTokenForm),
+                (LoginView.BACKUP_STEP, BackupTokenForm),
+            )
+
+        user = self.create_user()
+        user.totpdevice_set.create(name='default', key=random_hex())
+        user.backend = 'django.contrib.auth.backends.ModelBackend'
+        request = RequestFactory().get(reverse('two_factor:login'))
+        engine = import_module(settings.SESSION_ENGINE)
+        request.session = engine.SessionStore(None)
+        login_view = CustomLoginView(**CustomLoginView.get_initkwargs())
+        login_view.setup(request)
+        login_view.dispatch(request)
+        login_view.storage.authenticated_user = user
+        login_view.user_cache = None
+        del login_view._resolved_form_list
+
+        form = login_view.get_form(step=LoginView.TOKEN_STEP)
+
+        self.assertIs(type(form), CustomTokenForm)
 
     def test_login_view_is_step_visible(self):
         request = RequestFactory().get(reverse('login'))

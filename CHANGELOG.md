@@ -3,6 +3,8 @@
 ## Unreleased
 ### Fixed
 - Compile translation files for Azerbaijani and Serbian, forgotten in 1.18.1.
+- Respect a custom token-step form class supplied in `LoginView.form_list`
+  instead of always replacing it with the registry form (#720).
 
 ## 1.18.1
 ### Added

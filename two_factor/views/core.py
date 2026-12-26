@@ -130,6 +130,9 @@ class LoginView(DeviceContextDataMixin, RedirectURLMixin, IdempotentSessionWizar
         self.device_cache = None
         self.cookies_to_delete = []
         self.show_timeout_error = False
+        self._token_form_is_default = (
+            self.form_list[self.TOKEN_STEP] is AuthenticationTokenForm
+        )
 
     def post(self, *args, **kwargs):
         """
@@ -280,7 +283,7 @@ class LoginView(DeviceContextDataMixin, RedirectURLMixin, IdempotentSessionWizar
         """
         Returns the form for the step
         """
-        if (step or self.steps.current) == self.TOKEN_STEP:
+        if (step or self.steps.current) == self.TOKEN_STEP and self._token_form_is_default:
             # Set form class dynamically depending on user device.
             method = registry.method_from_device(self.get_device())
             self.form_list[self.TOKEN_STEP] = method.get_token_form_class()
