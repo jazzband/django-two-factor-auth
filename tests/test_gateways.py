@@ -2,6 +2,7 @@ from unittest.mock import Mock, patch
 from urllib.parse import urlencode
 from xml.etree import ElementTree
 
+from django.core.exceptions import ImproperlyConfigured
 from django.template.loader import render_to_string
 from django.test import TestCase
 from django.test.utils import override_settings
@@ -118,6 +119,44 @@ class TwilioGatewayTest(TestCase):
                 client.return_value.calls.create.assert_called_with(
                     from_='+456', to='+123', method='GET', timeout=15,
                     url='http://testserver/twilio/inbound/two_factor/%s/?locale=en-gb' % code)
+
+    @override_settings(
+        TWILIO_ACCOUNT_SID='SID',
+        TWILIO_AUTH_TOKEN='TOKEN',
+        TWILIO_CALLER_ID='+456',
+        TWILIO_REGION='ie1',
+        TWILIO_EDGE='dublin',
+    )
+    @patch('two_factor.gateways.twilio.gateway.Client')
+    def test_region_and_edge(self, client):
+        Twilio()
+        client.assert_called_with('SID', 'TOKEN', region='ie1', edge='dublin')
+
+    @override_settings(
+        TWILIO_ACCOUNT_SID='SID',
+        TWILIO_CALLER_ID='+456',
+        TWILIO_API_KEY_SID='KEY_SID',
+        TWILIO_API_KEY_SECRET='KEY_SECRET',
+        TWILIO_REGION='ie1',
+        TWILIO_EDGE='dublin',
+    )
+    @patch('two_factor.gateways.twilio.gateway.Client')
+    def test_api_key_authentication(self, client):
+        Twilio()
+        client.assert_called_with(
+            'KEY_SID', 'KEY_SECRET', account_sid='SID',
+            region='ie1', edge='dublin'
+        )
+
+    @override_settings(
+        TWILIO_ACCOUNT_SID='SID',
+        TWILIO_AUTH_TOKEN='TOKEN',
+        TWILIO_CALLER_ID='+456',
+        TWILIO_API_KEY_SID='KEY_SID',
+    )
+    def test_partial_api_key_configuration(self):
+        with self.assertRaises(ImproperlyConfigured):
+            Twilio()
 
     @override_settings(
         TWILIO_ACCOUNT_SID='SID',
