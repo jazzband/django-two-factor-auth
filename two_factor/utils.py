@@ -9,11 +9,19 @@ USER_DEFAULT_DEVICE_ATTR_NAME = "_default_device"
 def default_device(user, confirmed=True):
     if not user or user.is_anonymous:
         return
-    if hasattr(user, USER_DEFAULT_DEVICE_ATTR_NAME):
-        return getattr(user, USER_DEFAULT_DEVICE_ATTR_NAME)
+    # Cache per ``confirmed`` value: devices_for_user(confirmed=False) only
+    # returns unconfirmed devices, so a device cached by one kind of lookup
+    # must not answer the other. The confirmed lookup keeps the historical
+    # attribute name.
+    if confirmed is True:
+        attr_name = USER_DEFAULT_DEVICE_ATTR_NAME
+    else:
+        attr_name = f'{USER_DEFAULT_DEVICE_ATTR_NAME}_{confirmed}'
+    if hasattr(user, attr_name):
+        return getattr(user, attr_name)
     for device in devices_for_user(user, confirmed=confirmed):
         if device.name == 'default':
-            setattr(user, USER_DEFAULT_DEVICE_ATTR_NAME, device)
+            setattr(user, attr_name, device)
             return device
 
 

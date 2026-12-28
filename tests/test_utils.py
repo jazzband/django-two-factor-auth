@@ -43,6 +43,21 @@ class UtilsTest(UserMixin, TestCase):
         self.assertEqual(default_device(user).pk, default.pk)
         self.assertEqual(getattr(user, USER_DEFAULT_DEVICE_ATTR_NAME).pk, default.pk)
 
+    def test_default_device_cache_respects_confirmed(self):
+        user = self.create_user()
+        unconfirmed = user.phonedevice_set.create(
+            name='default', number='+12024561111', confirmed=False)
+        self.assertEqual(default_device(user, confirmed=False).pk, unconfirmed.pk)
+        # The cached unconfirmed device must not leak into confirmed lookups.
+        self.assertIsNone(default_device(user))
+
+        other = self.create_user(username='other@example.com')
+        confirmed = other.phonedevice_set.create(
+            name='default', number='+12024561111', confirmed=True)
+        self.assertEqual(default_device(other).pk, confirmed.pk)
+        # Nor may a cached confirmed device answer an unconfirmed lookup.
+        self.assertIsNone(default_device(other, confirmed=False))
+
     def test_get_otpauth_url(self):
         for num_digits in (6, 8):
             self.assertEqualUrl(
