@@ -34,6 +34,9 @@ class UtilsTest(UserMixin, TestCase):
         user.phonedevice_set.create(name='backup', number='+12024561111')
         self.assertEqual(default_device(user), None)
 
+        user.emaildevice_set.create(name='default', email='user@example.com', confirmed=False)
+        self.assertEqual(default_device(user), None)
+
         default = user.phonedevice_set.create(name='default', number='+12024561111')
         self.assertEqual(default_device(user).pk, default.pk)
         self.assertEqual(getattr(user, USER_DEFAULT_DEVICE_ATTR_NAME).pk, default.pk)
