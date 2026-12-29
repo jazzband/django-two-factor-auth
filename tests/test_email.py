@@ -231,34 +231,31 @@ class EmailTest(UserMixin, TestCase):
         self.assertTrue(device.confirmed,
                         "The returned device should be confirmed")
 
-    def test_default_device_includes_unconfirmed_when_flag_false(self):
-        """Test that default_device(user, confirmed=False) returns unconfirmed devices."""
-        # Create an unconfirmed default device only.
-        unconfirmed_device = self.user.emaildevice_set.create(
-            name="default",
-            email="unconfirmed@example.com",
+    def test_default_device_ignores_unconfirmed(self):
+        """Test that an unconfirmed device is neither returned nor cached."""
+        self.user.emaildevice_set.create(
+            name='default',
+            email='unconfirmed@example.com',
             confirmed=False
         )
+        self.assertIsNone(default_device(self.user))
 
-        # When using the default (confirmed=True), no device should be returned because
-        # the only default device is unconfirmed.
-        self.assertIsNone(default_device(self.user),
-                          "No device should be returned when only unconfirmed devices exist")
-
-        # When passing confirmed=False, it should return the unconfirmed device.
-        device = default_device(self.user, confirmed=False)
-        self.assertIsNotNone(device)
-        self.assertFalse(device.confirmed)
-        self.assertEqual(device.pk, unconfirmed_device.pk)
+        # A device confirmed later on the same user object must be picked up.
+        confirmed_device = self.user.emaildevice_set.create(
+            name='default',
+            email='confirmed@example.com',
+            confirmed=True
+        )
+        self.assertEqual(default_device(self.user), confirmed_device)
 
     @override_settings(OTP_EMAIL_THROTTLE_FACTOR=0)
     def test_confirmed_email(self):
         # Setup
         self.client.post(reverse('two_factor:setup'),
                          data={'setup_view-current_step': 'welcome'})
-        self.assertIsNone(
-            default_device(self.user, confirmed=False),
-            "User should not have a default device before setup"
+        self.assertFalse(
+            self.user.emaildevice_set.exists(),
+            "User should not have a device before setup"
         )
         # user has email, so we skip the email form.
         method_response = self.client.post(
@@ -271,9 +268,7 @@ class EmailTest(UserMixin, TestCase):
         self.assertEqual(method_response.status_code, 200, "Method selection should succeed")
 
         # Now we look at the device, it should be unconfirmed.
-        device = default_device(self.user, confirmed=False)
-        self.assertIsNotNone(device)
-        self.assertIsInstance(device, EmailDevice)
+        device = EmailDevice.objects.get(user=self.user, name='default')
         self.assertFalse(device.confirmed)
         self.assertEqual(len(mail.outbox), 1)
         msg = mail.outbox.pop(0)
@@ -300,7 +295,5 @@ class EmailTest(UserMixin, TestCase):
                          data={'setup_view-current_step': 'method',
                                'method-method': 'email'})
         # Now we look at the device, it should be unconfirmed.
-        device = default_device(self.user, confirmed=False)
-        self.assertIsNotNone(device)
-        self.assertIsInstance(device, EmailDevice)
+        device = EmailDevice.objects.get(user=self.user, name='default')
         self.assertFalse(device.confirmed)

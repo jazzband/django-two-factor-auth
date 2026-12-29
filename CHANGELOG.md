@@ -3,6 +3,8 @@
 ## Unreleased
 ### Changed
 - Allow django-phonenumber-field 9.
+- `default_device` no longer accepts a `confirmed` argument and only ever returns
+  confirmed devices.
 
 ### Fixed
 - Compile translation files for Azerbaijani and Serbian, forgotten in 1.18.1.
