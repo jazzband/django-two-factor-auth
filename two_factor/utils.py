@@ -6,12 +6,18 @@ from django_otp import devices_for_user
 USER_DEFAULT_DEVICE_ATTR_NAME = "_default_device"
 
 
-def default_device(user, confirmed=True):
+def default_device(user):
+    """Fetch the default device for specified user
+
+    This function will cache the fetched device on the user object (check the
+    value of ``USER_DEFAULT_DEVICE_ATTR_NAME``) and return that if it's already
+    set. If the user is not logged in or ``None``, ``None`` is returned.
+    """
     if not user or user.is_anonymous:
         return
     if hasattr(user, USER_DEFAULT_DEVICE_ATTR_NAME):
         return getattr(user, USER_DEFAULT_DEVICE_ATTR_NAME)
-    for device in devices_for_user(user, confirmed=confirmed):
+    for device in devices_for_user(user, confirmed=True):
         if device.name == 'default':
             setattr(user, USER_DEFAULT_DEVICE_ATTR_NAME, device)
             return device
